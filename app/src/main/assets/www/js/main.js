@@ -16,6 +16,9 @@ function render() {
   }
 
   let html = renderHeaderZone();
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    html += `<div class="offlineBar">Offline — kuis tersimpan tetap bisa dipakai</div>`;
+  }
   html += `<main class="wrap">`;
 
   if (quizMode === "biasa") {
@@ -27,6 +30,9 @@ function render() {
   }
 
   html += `</main>`;
+  if (quizMode === "biasa") {
+    html += `<button class="scrollTopBtn" id="scrollTopBtn" aria-label="Kembali ke atas" title="Kembali ke atas">${svgIcon("chevron-up")}</button>`;
+  }
   // Simpen posisi scroll sebelum innerHTML diganti — app.innerHTML = html
   // ngganti seluruh subtree, dan browser bisa "lompat" balik ke atas
   // sesaat. Ini salah satu sumber "blink" paling kerasa di Mode Latihan
@@ -119,9 +125,74 @@ function attachHandlers() {
   const restartTentamenBtn = document.getElementById("restartTentamenBtn");
   if (restartTentamenBtn) restartTentamenBtn.addEventListener("click", handleResetTentamen);
 
+  const retryWrongBtn = document.getElementById("retryWrongTentamenBtn");
+  if (retryWrongBtn) retryWrongBtn.addEventListener("click", () => {
+    const wrongQs = tentamenQuestions.filter((_, i) => !tentamenIsCorrect(i));
+    if (!wrongQs.length) return;
+    if (cbtActive()) { cbtStartSession(wrongQs); return; }
+    tentamenQuestions = wrongQs;
+    tentamenAnswers = new Array(wrongQs.length).fill(null);
+    currentIdx = 0;
+    timeLeft = DIFFICULTY_CONFIG[tentamenDifficulty].timerSeconds;
+    qPhase = "answering";
+    tentamenState = "running";
+    tentamenFadeKey = null;
+    render();
+    startTentamenTimerLoop();
+    window.scrollTo(0, 0);
+  });
+
+  app.querySelectorAll(".typeFilterChip[data-type-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      biasaTypeFilter = btn.dataset.typeFilter || "all";
+      biasaVisibleCount = LOAD_BATCH;
+      render();
+    });
+  });
+
+  const cbtFlagBtn = document.getElementById("cbtFlagBtn");
+  if (cbtFlagBtn) cbtFlagBtn.addEventListener("click", () => {
+    if (cbtFlagged.has(currentIdx)) cbtFlagged.delete(currentIdx);
+    else cbtFlagged.add(currentIdx);
+    render();
+  });
+
+  const scrollTopBtn = document.getElementById("scrollTopBtn");
+  if (scrollTopBtn) {
+    scrollTopBtn.classList.toggle("visible", window.scrollY > 420);
+    scrollTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+  }
+
   const pkgSwitchBtn = document.getElementById("pkgSwitchBtn");
   if (pkgSwitchBtn) pkgSwitchBtn.addEventListener("click", () => { pickerOpen = true; dropMsg = ""; render(); });
 }
+
+// ── Keyboard shortcuts untuk belajar di desktop ───────────────────────────
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  if (pickerOpen || mpScreen) return;
+
+  if (cbtActive() && tentamenState === "running") {
+    if (e.key === "ArrowLeft") { const b = document.getElementById("cbtPrevBtn"); if (b && !b.disabled) b.click(); return; }
+    if (e.key === "ArrowRight") { const b = document.getElementById("cbtNextBtn"); if (b && !b.disabled) b.click(); return; }
+    if ((e.key || "").toLowerCase() === "f") { const b = document.getElementById("cbtFlagBtn"); if (b) b.click(); return; }
+  }
+  if (quizMode === "tentamen" && tentamenState === "running") {
+    if (e.key === "Enter" && qPhase !== "answering" && !cbtActive()) {
+      const nextBtn = document.getElementById("nextTentamenBtn");
+      if (nextBtn) nextBtn.click();
+      return;
+    }
+    const idxMap = { "1": "A", "2": "B", "3": "C", "4": "D", "5": "E", a: "A", b: "B", c: "C", d: "D", e: "E" };
+    const letter = idxMap[(e.key || "").toLowerCase()];
+    if (letter) {
+      const opt = app.querySelector(`.option[data-letter="${letter}"]`);
+      if (opt && !opt.classList.contains("locked")) opt.click();
+    }
+  }
+});
 
 // ── Boot ───────────────────────────────────────────────────────────────────
 async function boot() {
@@ -138,4 +209,10 @@ async function boot() {
 
   render();
 }
+window.addEventListener("online", render);
+window.addEventListener("offline", render);
+window.addEventListener("scroll", () => {
+  const btn = document.getElementById("scrollTopBtn");
+  if (btn) btn.classList.toggle("visible", window.scrollY > 420);
+}, { passive: true });
 boot();

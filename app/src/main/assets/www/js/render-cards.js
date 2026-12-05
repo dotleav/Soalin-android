@@ -63,7 +63,7 @@ function renderIsianCard(q, qNum, answeredValue) {
     bodyHtml = `
       <div class="isianReveal">
         <div class="isianYourAnswer">
-          <div class="tag">${svgIcon("pen")} Jawaban kamu <span class="icon ok">${svgIcon("check")}</span> <span class="isianCorrectLabel">Benar</span></div>
+          <div class="tag">${svgIcon("pen")} Jawaban kamu ${isianVerdictTag(q)}</div>
           <p>${escapeHtml(answeredValue)}</p>
         </div>
         <div class="explanation">
@@ -74,6 +74,7 @@ function renderIsianCard(q, qNum, answeredValue) {
     `;
   } else {
     bodyHtml = `
+      ${isianBusyIds.has(q.id) ? `<div class="tapHint">${svgIcon("hourglass")} Menilai jawaban…</div>` : ""}
       <div class="isianInputRow">
         <textarea class="isianInput" data-qid="${escapeAttr(q.id)}" rows="2" placeholder="Ketik jawabanmu di sini…"></textarea>
         <button class="isianSubmitBtn" data-qid="${escapeAttr(q.id)}" title="Kirim jawaban" aria-label="Kirim jawaban">${svgIcon("chevron-right")}</button>
@@ -164,16 +165,24 @@ function renderQuestionCard(q, qNum, chosen, revealAnswer, opts = {}) {
     </div>
   ` : "";
 
+  const qImgs = q.questionImages || [];
+  const hasSideImg = qImgs.length > 0;
+  const hasImgOpts = Object.keys(q.options || {}).some(l => (q.optionImages || {})[l]);
+  const imgsHtml = qImgs.map(src => `<img class="qImg" src="${escapeAttr(src)}" alt="gambar soal">`).join("");
+  const bodyHtml = `
+    <p class="qText"><span class="qNum mono">${qNum}.</span>${escapeHtml(q.question)}</p>
+    ${hasSideImg ? "" : imgsHtml}
+    <div class="options${hasImgOpts ? " hasImgOpts" : ""}">${optionsHtml}</div>
+    ${skipNoteHtml}
+    ${explanationHtml}
+  `;
+
   return `
-    <div class="qCard">
+    <div class="qCard${hasSideImg ? " qHasSideImg" : ""}" data-qid="${escapeAttr(q.id)}">
       <div class="qMeta">
-        ${(q.questionImages || []).length > 0 ? `<span class="imgBadge">${svgIcon("image")} Bergambar</span>` : ""}
+        ${hasSideImg ? `<span class="imgBadge">${svgIcon("image")} Bergambar</span>` : ""}
       </div>
-      <p class="qText"><span class="qNum mono">${qNum}.</span>${escapeHtml(q.question)}</p>
-      ${(q.questionImages || []).map(src => `<img class="qImg" src="${escapeAttr(src)}" alt="gambar soal">`).join("")}
-      <div class="options">${optionsHtml}</div>
-      ${skipNoteHtml}
-      ${explanationHtml}
+      ${hasSideImg ? `<div class="qSplitGrid"><div class="qMediaCol">${imgsHtml}</div><div class="qBodyCol">${bodyHtml}</div></div>` : bodyHtml}
     </div>
   `;
 }

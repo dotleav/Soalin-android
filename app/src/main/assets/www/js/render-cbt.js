@@ -107,15 +107,7 @@ function renderCbtRunning() {
     : renderQuestionCard(q, qNum, val, false, { free: !cbtExpired, lock: cbtExpired });
 
   let html = `<div class="cbtWrap${isFresh ? " quiz-fade-in" : ""}" style="--cbt:${cfg.color};">`;
-  html += `
-    <div class="cbtTopBar">
-      <div class="cbtTimer${!cbtExpired && cbtTimeLeft <= 60 ? " urgent" : ""}${cbtExpired ? " expired" : ""}" id="cbtTimerCard">
-        <span class="cbtTimerLbl">${cbtExpired ? "Waktu habis" : "Sisa waktu paket"}</span>
-        <span class="cbtTimerNum mono" id="cbtTimerNum">${cbtFmtClock(cbtExpired ? 0 : cbtTimeLeft)}</span>
-      </div>
-      <div class="cbtQOf">Soal <span class="mono">${qNum}</span> dari <span class="mono">${total}</span></div>
-    </div>
-    <div class="cbtTrack"><div class="cbtTrackFill" id="cbtTrackFill" style="width:${pct}%;"></div></div>`;
+  html += `<div class="cbtLayout"><div class="cbtMainCol">`;
   if (cbtExpired) {
     html += `<div class="timeoutNotice">${svgIcon("warning")} <span>Waktu paket habis. Jawaban dikunci, tekan Submit untuk melihat nilai.</span></div>`;
   }
@@ -123,17 +115,28 @@ function renderCbtRunning() {
   html += `
     <div class="cbtNavRow">
       <button class="cbtArrow iconBtn" id="cbtPrevBtn" aria-label="Sebelumnya" title="Sebelumnya" ${currentIdx === 0 ? "disabled" : ""}>${svgIcon("chevron-left")} <span class="lbl">Sebelumnya</span></button>
+      <button class="cbtArrow cbtFlagBtn${cbtFlagged.has(currentIdx) ? " flagged" : ""}" id="cbtFlagBtn" aria-pressed="${cbtFlagged.has(currentIdx)}" title="Tandai ragu-ragu (F)">${svgIcon("warning")} <span>${cbtFlagged.has(currentIdx) ? "Ditandai Ragu" : "Ragu-ragu"}</span></button>
       <button class="cbtArrow iconBtn" id="cbtNextBtn" aria-label="Berikutnya" title="Berikutnya" ${currentIdx >= total - 1 ? "disabled" : ""}><span class="lbl">Berikutnya</span> ${svgIcon("chevron-right")}</button>
     </div>
+    <div class="kbdHintBar">A–E / 1–5 pilih · ← → pindah · F ragu-ragu</div>
+  </div><aside class="cbtSideCol">
+    <div class="cbtTopBar">
+      <div class="cbtTimer${!cbtExpired && cbtTimeLeft <= 60 ? " urgent" : ""}${cbtExpired ? " expired" : ""}" id="cbtTimerCard">
+        <span class="cbtTimerLbl">${cbtExpired ? "Waktu habis" : "Sisa waktu paket"}</span>
+        <span class="cbtTimerNum mono" id="cbtTimerNum">${cbtFmtClock(cbtExpired ? 0 : cbtTimeLeft)}</span>
+      </div>
+      <div class="cbtQOf">Soal <span class="mono">${qNum}</span> dari <span class="mono">${total}</span></div>
+    </div>
+    <div class="cbtTrack"><div class="cbtTrackFill" id="cbtTrackFill" style="width:${pct}%;"></div></div>
     <div class="cbtGridHead"><span class="v2hide">Daftar soal</span><span class="mono" id="cbtCountText">${cbtAnsweredCount()}/${total}<span class="v2hide"> dijawab</span></span></div>
     <div class="cbtGrid" id="cbtGrid">`;
   for (let i = 0; i < total; i++) {
-    const cls = (cbtIsAnswered(i) ? " done" : "") + (i === currentIdx ? " current" : "");
-    html += `<button class="cbtNum${cls}" data-cbt-idx="${i}" aria-label="Soal ${i + 1}${cbtIsAnswered(i) ? ", sudah dijawab" : ""}">${i + 1}</button>`;
+    const cls = (cbtIsAnswered(i) ? " done" : "") + (cbtFlagged.has(i) ? " flagged" : "") + (i === currentIdx ? " current" : "");
+    html += `<button class="cbtNum${cls}" data-cbt-idx="${i}" aria-label="Soal ${i + 1}${cbtIsAnswered(i) ? ", sudah dijawab" : ""}${cbtFlagged.has(i) ? ", ragu-ragu" : ""}">${i + 1}</button>`;
   }
   html += `</div>`;
   html += `<div class="cbtSubmitSlot" id="cbtSubmitSlot">${cbtSubmitSlotHtml()}</div>`;
-  html += `</div>`;
+  html += `</aside></div></div>`;
   return html;
 }
 function cbtSubmitSlotHtml() {
@@ -166,10 +169,12 @@ function cbtStartSession(qs) {
   cbtDeadline = Date.now() + cbtSessionSec * 1000;
   cbtTimeLeft = cbtSessionSec;
   cbtExpired = false;
+  cbtFlagged = new Set();
   qPhase = "answering";
   tentamenState = "running";
   tentamenFadeKey = null;
   render();
+  acquireWakeLock();
   startCbtTimerLoop();
 }
 function startCbtTimerLoop() {

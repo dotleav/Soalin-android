@@ -24,14 +24,7 @@ function renderSettingsCard() {
     <div class="settingsCard">
       <div class="sectionLabel">${svgIcon("settings")} Pengaturan</div>
 
-      <div class="settingsRow">
-        <div class="settingsRowText">
-          <span class="settingsRowTitle">${svgIcon("gamepad")} Multiplayer</span>
-        </div>
-        <button class="themeModeToggle" id="mpOpenBtn" aria-label="Buka multiplayer">
-          <span class="themeModeChevron">\u203A</span>
-        </button>
-      </div>
+
 
       <div class="settingsRow">
         <div class="settingsRowText">
@@ -43,12 +36,24 @@ function renderSettingsCard() {
       </div>
       ${themeMenuOpen ? `
       <div class="themeModeOptions">
-        ${THEME_OPTIONS.map((o) => `
-          <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
-            <span class="themeModeOptionIcon">${o.icon}</span>
-            <span>${o.label}</span>
-          </button>
-        `).join("")}
+        <div class="themeGroupLabel">Standar</div>
+        <div class="themeModeOptionsGrid">
+          ${THEME_OPTIONS.filter((o) => ["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
+            <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
+              <span class="themeModeOptionIcon">${o.icon}</span>
+              <span>${o.label}</span>
+            </button>
+          `).join("")}
+        </div>
+        <div class="themeGroupLabel">Tema Karakter &amp; Meme</div>
+        <div class="themeModeOptionsGrid">
+          ${THEME_OPTIONS.filter((o) => !["lightv2", "darkv2", "light", "dark"].includes(o.value)).map((o) => `
+            <button class="themeModeOption${o.value === theme ? " active" : ""}" data-theme-value="${o.value}">
+              <span class="themeModeOptionIcon">${o.icon}</span>
+              <span>${o.label}</span>
+            </button>
+          `).join("")}
+        </div>
       </div>` : ""}
 
       <div class="settingsRow settingsRow-noBorder">
@@ -63,6 +68,11 @@ function renderSettingsCard() {
         <span class="volumeVal mono" id="volumeVal">${volPct}%</span>
       </div>
       ${renderAnswertoneCard()}
+      <div class="backupRow">
+        <button type="button" class="atBulkBtn" id="exportBackupBtn">Export Backup</button>
+        <label class="atBulkBtn" for="importBackupInput">Import Backup</label>
+        <input type="file" id="importBackupInput" accept=".json,application/json" hidden>
+      </div>
     </div>
   `;
 }
@@ -83,30 +93,33 @@ function renderCustomCard() {
             <span class="pkgTitle">${escapeHtml(rec.title)}</span>
             <span class="pkgMeta">${rec.count} soal \u00B7 ${formatDateShort(rec.savedAt)}</span>
           </button>
-          ${selecting ? "" : `<button class="resetBtn customDelBtn" data-del-custom="${escapeAttr(rec.id)}" title="Hapus kuis">${svgIcon("trash")}</button>`}
+          ${selecting ? "" : `<button class="resetBtn customDlBtn" data-dl-quiz="${escapeAttr(rec.id)}" title="Unduh .docx">${AI_DL_ICON}</button><button class="resetBtn customDelBtn" data-del-custom="${escapeAttr(rec.id)}" title="Hapus kuis">${svgIcon("trash")}</button>`}
         </div>`;
   }).join("");
-  const allOn = customQuizzes.length > 0 && picked.size === customQuizzes.length;
   const head = selecting
     ? `<div class="customHead customSelBar">
-        <span class="catName">${svgIcon("select")} ${picked.size}</span>
-        <button class="atBulkBtn" id="customSelAllBtn">${allOn ? "Unselect" : "Select all"}</button>
-        <button class="atBulkBtn" id="customSelDelBtn" title="Hapus terpilih" aria-label="Hapus terpilih" ${picked.size ? "" : "disabled"}>${svgIcon("trash")}</button>
+        <span class="catName">${picked.size} dipilih</span>
+        <button class="atBulkBtn" id="customSelAllBtn">${picked.size === customQuizzes.length ? "Kosongkan" : "Pilih semua"}</button>
+        <button class="atBulkBtn" id="customSelDelBtn" ${picked.size ? "" : "disabled"}>${svgIcon("trash")} Hapus (${picked.size})</button>
+        <button class="atBulkBtn" id="customSelCancelBtn">Batal</button>
       </div>`
     : `<div class="customHead">
         <span class="catName">Custom Quiz (${customQuizzes.length})</span>
-        ${customQuizzes.length > 1 ? `<span class="catMeta" title="Tekan lama untuk pilih banyak" aria-label="Tekan lama untuk pilih banyak">${svgIcon("select")}</span>` : ""}
+        <span class="catMeta">${customQuizzes.length > 1 ? "tekan lama untuk pilih banyak" : "-"}</span>
       </div>`;
   return `
     <div class="categoryGroup">
       ${head}
-      <input type="file" id="docxInput" accept=".docx,.pdf" multiple hidden>
       ${list}
-      <label class="dropZone" for="docxInput" title="Drag and drop atau klik" aria-label="Drag and drop atau klik">
+      <input type="file" id="customInput" accept=".docx,.pdf" multiple hidden>
+      <label class="dropZone" for="customInput">
         <span class="dropIcon">${svgIcon("document")}</span>
+        <span class="dropTitle">Tambah kuis custom disini</span>
+        <span class="dropSub">Drag &amp; drop</span>
         <span class="dropFormats"><code>.docx</code><code>.pdf</code></span>
       </label>
-      <a class="templateLink" href="https://drive.google.com/drive/folders/1WSxodjrD3jGzQKj0DBROVTUo7I5iBAun?usp=sharing" target="_blank" rel="noopener" title="Download template" aria-label="Download template">${svgIcon("download")}</a>
+      ${renderUploadPanel()}
+      <a class="templateLink" href="https://drive.google.com/drive/folders/1WSxodjrD3jGzQKj0DBROVTUo7I5iBAun?usp=sharing" target="_blank" rel="noopener">Download template disini</a>
       ${dropMsg ? `<div class="dropMsg">${markedMsgHtml(dropMsg)}</div>` : ""}
     </div>`;
 }
@@ -166,6 +179,27 @@ function renderPickerScreen() {
       <div class="pickerHeader">
         <h1 class="brandH1">Soalin<span class="brandMark">${svgIcon("brand")}</span></h1>
         <p class="pickerSub">${packageManifest.length ? "Belajar? Kau?" : "Upload file .docx untuk dijadikan kuis."}</p>
+      </div>
+      <div class="pickerQuickRow">
+        ${(activePackage && allQuestions.length) ? `
+          <button class="quickActionCard primary" id="pickerContinueBtn">
+            <span class="quickActionMeta">
+              <span class="quickActionTitle">Lanjutin: ${escapeHtml(activePackage.title)}</span>
+              <span class="quickActionSub">${allQuestions.filter(q => !q.isBroken && !q.isIsian).length} soal</span>
+            </span>
+            <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
+          </button>` : ""}
+        <button class="quickActionCard" id="mpOpenBtn">
+          <span class="quickActionMeta">
+            <span class="quickActionTitle">${svgIcon("gamepad")} Multiplayer</span>
+            <span class="quickActionSub">Mabar lewat kode room</span>
+          </span>
+          <span class="quickActionArrow">${svgIcon("chevron-right")}</span>
+        </button>
+      </div>
+      <div class="pkgSearchWrap">
+        <span class="pkgSearchIcon" aria-hidden="true">${svgIcon("folder")}</span>
+        <input type="search" id="pkgSearchInput" class="pkgSearchInput" value="${escapeAttr(pickerSearchQuery)}" placeholder="Cari paket soal atau kategori\u2026" aria-label="Cari paket soal">
       </div>
       <div class="categoryList">
         ${renderCustomCard()}
@@ -233,10 +267,43 @@ function attachPickerHandlers() {
   });
   const closeBtn = document.getElementById("pickerCloseBtn");
   if (closeBtn) closeBtn.addEventListener("click", () => { customSelect = null; pickerOpen = false; render(); });
+  const continueBtn = document.getElementById("pickerContinueBtn");
+  if (continueBtn) continueBtn.addEventListener("click", () => { customSelect = null; pickerOpen = false; render(); });
+
+  const pkgSearchInput = document.getElementById("pkgSearchInput");
+  const applyPkgSearch = (raw) => {
+    pickerSearchQuery = raw || "";
+    const q = pickerSearchQuery.trim().toLowerCase();
+    app.querySelectorAll(".categoryGroup").forEach((grp) => {
+      const items = [...grp.querySelectorAll(".packageItem")];
+      if (!items.length) return;
+      let visibleCount = 0;
+      items.forEach((it) => {
+        const match = !q || (it.textContent || "").toLowerCase().includes(q);
+        const row = it.closest(".customRow") || it;
+        row.style.display = match ? "" : "none";
+        if (match) visibleCount++;
+      });
+      const body = grp.querySelector(".categoryBody");
+      const header = grp.querySelector(".categoryHeader");
+      if (header && body) {
+        if (q) {
+          grp.style.display = visibleCount > 0 ? "" : "none";
+          body.classList.toggle("open", visibleCount > 0);
+        } else {
+          grp.style.display = "";
+          const cat = header.dataset.cat;
+          body.classList.toggle("open", expandedCategories.has(cat));
+        }
+      }
+    });
+  };
+  if (pkgSearchInput) {
+    pkgSearchInput.addEventListener("input", () => applyPkgSearch(pkgSearchInput.value));
+    if (pickerSearchQuery) applyPkgSearch(pickerSearchInput.value);
+  }
   attachAnswertoneHandlers();
 
-  const docxInput = document.getElementById("docxInput");
-  docxInput.addEventListener("change", (e) => handleDocx(e.target.files));
   app.querySelectorAll("[data-del-custom]").forEach((btn) => btn.addEventListener("click", () => deleteCustom(btn.dataset.delCustom)));
   // Tekan tahan (±500 ms) baris kuis custom → mode pilih banyak, kuis itu langsung terpilih.
   app.querySelectorAll(".customRow .packageItem[data-rec]").forEach((btn) => {
@@ -253,6 +320,8 @@ function attachPickerHandlers() {
   });
   const selDelBtn = document.getElementById("customSelDelBtn");
   if (selDelBtn) selDelBtn.addEventListener("click", deleteSelectedCustoms);
+  const selCancelBtn = document.getElementById("customSelCancelBtn");
+  if (selCancelBtn) selCancelBtn.addEventListener("click", () => { customSelect = null; render(); });
 
   const mpOpenBtn = document.getElementById("mpOpenBtn");
   if (mpOpenBtn) mpOpenBtn.addEventListener("click", () => {
@@ -272,6 +341,17 @@ function attachPickerHandlers() {
       themeMenuOpen = false;
       render();
     });
+  });
+
+  const exportBtn = document.getElementById("exportBackupBtn");
+  if (exportBtn) exportBtn.addEventListener("click", () => exportBackupJson());
+  const importInput = document.getElementById("importBackupInput");
+  if (importInput) importInput.addEventListener("change", async () => {
+    const f = importInput.files && importInput.files[0];
+    importInput.value = "";
+    if (!f) return;
+    try { await importBackupJson(f); }
+    catch (err) { alert("Gagal memulihkan backup: " + err.message); }
   });
 
   const volumeSlider = document.getElementById("volumeSlider");

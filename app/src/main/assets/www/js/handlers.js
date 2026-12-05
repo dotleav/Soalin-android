@@ -38,6 +38,31 @@ function handleAnswerBiasa(qId, letter) {
   biasaAnswersMap[qId] = letter;
   saveBiasa();
   playSound(!!q && letter === q.answer);
+
+  // Partial DOM update: perbarui kartu yang dijawab + tracker tanpa mengganti seluruh app.innerHTML
+  const cardEl = app.querySelector(`.qCard[data-qid="${CSS.escape(qId)}"]`);
+  if (cardEl && q) {
+    const qNumEl = cardEl.querySelector(".qNum");
+    const qNum = qNumEl ? parseInt(qNumEl.textContent, 10) || 1 : 1;
+    const tmp = document.createElement("div");
+    tmp.innerHTML = renderQuestionCard(q, qNum, letter, true).trim();
+    const newCard = tmp.firstElementChild;
+    if (newCard) {
+      cardEl.replaceWith(newCard);
+      const quizzableAll = allQuestions.filter(x => !x.isBroken && !x.isIsian);
+      const totalQ = quizzableAll.length;
+      const answeredCount = quizzableAll.filter(x => biasaAnswersMap[x.id] !== undefined && biasaAnswersMap[x.id] !== null).length;
+      const correctCount = quizzableAll.filter(x => biasaAnswersMap[x.id] === x.answer).length;
+      const trackerCount = app.querySelector(".tracker .count");
+      const trackerSub = app.querySelector(".tracker .sub");
+      if (trackerCount) trackerCount.textContent = `${answeredCount}/${totalQ}`;
+      if (trackerSub) trackerSub.innerHTML = `<span class="ok">${correctCount}</span>/<span class="bad">${answeredCount - correctCount}</span>`;
+      const fill = app.querySelector(".progressFill");
+      if (fill && totalQ > 0) fill.style.width = `${Math.round((answeredCount / totalQ) * 100)}%`;
+      if (answeredCount === totalQ && totalQ > 0) render();
+      return;
+    }
+  }
   render();
 }
 // Soal isian tidak dinilai benar/salah lewat pencocokan teks — jawaban apa pun
@@ -54,9 +79,28 @@ function handleAnswerIsian(qId, text) {
 }
 
 // ── Mode Tentamen: handlers ──────────────────────────────────────────────
+let _wakeLock = null;
+async function acquireWakeLock() {
+  try {
+    if (navigator.wakeLock && !_wakeLock) {
+      _wakeLock = await navigator.wakeLock.request("screen");
+      _wakeLock.addEventListener("release", () => { _wakeLock = null; });
+    }
+  } catch { /* tidak didukung / tab background */ }
+}
+function releaseWakeLock() {
+  if (_wakeLock) { _wakeLock.release().catch(() => {}); _wakeLock = null; }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && quizMode === "tentamen" && tentamenState === "running") {
+    acquireWakeLock();
+  }
+});
+
 function stopTentamenTimerLoop() {
   tentamenReviewIdx = null;
   tentamenReviewListOpen = false;
+  releaseWakeLock();
   if (tentamenTimerHandle) { clearInterval(tentamenTimerHandle); tentamenTimerHandle = null; }
   if (tentamenAdvanceHandle) { clearTimeout(tentamenAdvanceHandle); tentamenAdvanceHandle = null; }
 }
@@ -115,6 +159,7 @@ function handleStartTentamen() {
   qPhase = "answering";
   tentamenState = "running";
   render();
+  acquireWakeLock();
   startTentamenTimerLoop();
 }
 function handleResetTentamen() {
@@ -192,7 +237,18 @@ function onOptionClick(qid, letter, btnEl) {
 }
 
 // ── Submit jawaban isian (delegasi, dipakai Latihan & Tentamen) ──────────
-function onIsianSubmit(qid, text) {
+async function onIsianSubmit(qid, text) {
+  const q = allQuestions.find((x) => x.id === qid);
+  if (!(text || "").trim() || isianBusyIds.has(qid)) return;
+  if (q && q.aiGrade) {
+    isianBusyIds.add(qid); render();
+    let v = null;
+    try { v = await gradeIsian(q, text.trim()); }
+    catch (e) { alert(`Penilaian AI gagal: ${e.message}\nCoba kirim lagi.`); }
+    isianBusyIds.delete(qid);
+    if (!v) { render(); return; }
+    setIsianVerdict(qid, v);
+  }
   if (quizMode === "biasa") {
     handleAnswerIsian(qid, text);
   } else if (quizMode === "tentamen" && tentamenState === "running" && qPhase === "answering") {
